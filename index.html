@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>EGP ATM Machine</title>
+<style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Comic Sans MS', 'Segoe UI', cursive;
+    }
+
+    body {
+      background: #fff0f5; /* Soft pink background */
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px;
+    }
+
+    .atm-container {
+      width: 700px;
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 30px; /* Very rounded corners */
+      border: 4px solid #ffb7d5;
+      box-shadow: 0 10px 25px rgba(255, 183, 213, 0.4);
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #ff6699;
+      font-size: 28px;
+    }
+
+    #balance {
+      font-size: 24px;
+      font-weight: bold;
+      text-align: center;
+      color: #7bdcb5;
+      background: #f0fff4;
+      padding: 15px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+      border: 2px dashed #7bdcb5;
+    }
+
+    input {
+      width: 100%;
+      padding: 15px;
+      font-size: 16px;
+      border: 2px solid #ffccd5;
+      border-radius: 15px;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    button {
+      padding: 12px 25px;
+      border: none;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+      border-radius: 50px; /* Pill shaped buttons */
+      box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      filter: brightness(1.1);
+    }
+
+    .buttons button:nth-child(1) { background: #a2d2ff; }
+    .buttons button:nth-child(2) { background: #ffafcc; }
+    .buttons button:nth-child(3) { background: #ff8fa3; }
+
+    #message {
+      margin-top: 10px;
+      padding: 15px;
+      background: #fff9fb;
+      border-left: 5px solid #ffb7d5;
+      border-radius: 10px;
+      font-weight: bold;
+      color: #555;
+      text-align: center;
+    }
+
+    hr { border: 0; border-top: 2px dashed #ffccd5; margin: 25px 0; }
+
+    h3 { margin-bottom: 15px; color: #ff6699; text-align: center; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    table th { background: #ffb7d5; color: white; padding: 12px; border-radius: 10px 10px 0 0; }
+
+    table td { border: 1px solid #ffe4e6; padding: 10px; text-align: center; }
+
+    table tbody tr:nth-child(even) { background: #fff5f8; }
+
+    .status-indicator {
+      margin-top: 15px;
+      padding: 10px;
+      border-radius: 15px;
+      font-size: 12px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .status-success { background: #dcfce7; color: #166534; }
+    .status-error { background: #fee2e2; color: #991b1b; }
+    .status-idle { background: #f3f4f6; color: #4b5563; }
+  </style>
+</head>
+<body>
+
+  <div class="atm-container">
+
+    <h2> ATM Machine</h2>
+
+    <p id="balance">Balance: ₱0.00</p>
+
+    <input
+    type="number"
+    id="amount"
+    placeholder="Enter Amount">
+
+    <div class="buttons">
+      <button onclick="checkBalance()">Check Balance</button>
+      <button onclick="deposit()">Deposit</button>
+      <button onclick="withdraw()">Withdraw</button>
+    </div>
+
+    <div id="message">
+      Welcome! Please choose a transaction.
+    </div>
+
+    <div id="logStatus" class="status-indicator status-idle">
+       Ready to log transactions to Google Sheet
+    </div>
+
+    <hr>
+
+    <h3>Transaction Summary (Audit Log)</h3>
+
+    <table id="logTable">
+      <thead>
+        <tr>
+          <th>No.</th>
+          <th>Date & Time</th>
+          <th>Transaction</th>
+          <th>Amount</th>
+          <th>Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+      </tbody>
+    </table>
+
+  </div>
+
+  <script>
+    let balance = 0;
+    let transactionLog = [];
+
+    // REPLACE THIS URL WITH YOUR DEPLOYED APPS SCRIPT URL
+    const scriptURL = 'https://script.google.com/macros/s/AKfycbw6I20Da1fJTHd-dD47rL1CHshXdofaJ_qsGx9D5M5I3CMjpV-7valNftadKrxbvzWPPg/exec';
+
+    /* CHECK BALANCE */
+    function checkBalance() {
+      const message = `Your current balance is ₱${balance.toFixed(2)}`;
+      showMessage(message);
+      addTransaction("Balance Inquiry", 0);
+      sendToGoogleSheets("Balance Inquiry", 0, balance);
+    }
+
+    /* DEPOSIT */
+    function deposit() {
+      let amount = getAmount();
+      if (isNaN(amount) || amount <= 0) {
+        showMessage("Please enter a valid deposit amount.");
+        return;
+      }
+      balance += amount;
+      updateBalance();
+      const message = `Successfully deposited ₱${amount.toFixed(2)}.`;
+      showMessage(message);
+      addTransaction("Deposit", amount);
+      sendToGoogleSheets("Deposit", amount, balance);
+      clearInput();
+    }
+
+    /* WITHDRAW */
+    function withdraw() {
+      let amount = getAmount();
+      if (isNaN(amount) || amount <= 0) {
+        showMessage("Please enter a valid withdrawal amount.");
+        return;
+      }
+      if (amount > balance) {
+        showMessage("Insufficient funds.");
+        return;
+      }
+      balance -= amount;
+      updateBalance();
+      const message = `Successfully withdrew ₱${amount.toFixed(2)}.`;
+      showMessage(message);
+      addTransaction("Withdraw", amount);
+      sendToGoogleSheets("Withdraw", amount, balance);
+      clearInput();
+    }
+
+    /* INPUT */
+    function getAmount() {
+      return parseFloat(document.getElementById("amount").value);
+    }
+
+    /* UPDATE BALANCE DISPLAY */
+    function updateBalance() {
+      document.getElementById("balance").innerHTML =
+        `Balance: ₱${balance.toFixed(2)}`;
+    }
+
+    /* SHOW MESSAGE */
+    function showMessage(message) {
+      document.getElementById("message").innerHTML = message;
+    }
+
+    /* CLEAR INPUT */
+    function clearInput() {
+      document.getElementById("amount").value = "";
+    }
+
+    /* ADD TRANSACTION TO LOCAL LOG */
+    function addTransaction(type, amount) {
+      transactionLog.push({
+        datetime: new Date().toLocaleString(),
+        transaction: type,
+        amount: amount,
+        balance: balance
+      });
+      updateLogTable();
+    }
+
+    /* UPDATE TABLE */
+    function updateLogTable() {
+      let tbody = document.querySelector("#logTable tbody");
+      tbody.innerHTML = "";
+      transactionLog.forEach(function(item, index) {
+        tbody.innerHTML += `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${item.datetime}</td>
+            <td>${item.transaction}</td>
+            <td>₱${item.amount.toFixed(2)}</td>
+            <td>₱${item.balance.toFixed(2)}</td>
+          </tr>
+        `;
+      });
+    }
+
+    /* SEND TO GOOGLE SHEETS */
+    function sendToGoogleSheets(transactionType, amount, currentBalance) {
+      const statusDiv = document.getElementById('logStatus');
+      statusDiv.className = 'status-indicator';
+      
+      // Create form data
+      const formData = new FormData();
+      formData.append('transactionType', transactionType);
+      formData.append('amount', amount.toString());
+      formData.append('balance', currentBalance.toString());
+
+      // Show sending status
+      statusDiv.textContent = ' Sending to Google Sheet...';
+      statusDiv.className = 'status-indicator';
+
+      fetch(scriptURL, { 
+        method: 'POST', 
+        body: formData 
+      })
+      .then(response => {
+        if (response.ok) {
+          statusDiv.textContent = ' Transaction logged to Google Sheet!';
+          statusDiv.className = 'status-indicator status-success';
+          setTimeout(() => {
+            statusDiv.textContent = ' Ready to log transactions to Google Sheet';
+            statusDiv.className = 'status-indicator status-idle';
+          }, 3000);
+        } else {
+          throw new Error('Server responded with error');
+        }
+      })
+      .catch(error => {
+        statusDiv.textContent = ' Error logging to Google Sheet: ' + error.message;
+        statusDiv.className = 'status-indicator status-error';
+        setTimeout(() => {
+          statusDiv.textContent = ' Ready to log transactions to Google Sheet';
+          statusDiv.className = 'status-indicator status-idle';
+        }, 4000);
+      });
+    }
+
+    // Initialize
+    window.addEventListener('load', function() {
+      showMessage(" ATM ready. Select an action.");
+      updateBalance();
+    });
+  </script>
+
+</body>
+</html>
